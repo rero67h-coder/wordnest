@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+  <link
+    rel="icon"
+    type="image/png"
+    href="assets/favicon.png"
+  >
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0">
+
+  <title>WordNest Home</title>
+
+  <link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+<header>
+  <h1>WordNest 🔥</h1>
+
+  <p>
+    Grow Your Vocabulary Every Day
+  </p>
+</header>
+
+<nav>
+
+  <a href="home.html">Home</a>
+
+  <a href="add-word.html">Add Word</a>
+
+  <a href="words.html">My Words</a>
+
+  <a href="quiz.html">Quiz</a>
+
+  <a href="placement.html">Level Test</a>
+
+
+  
+  <button onclick="logout()">
+    Logout
+  </button>
+
+</nav>
+
+<div class="container">
+
+  <div class="card">
+
+    <h2>Dashboard</h2>
+
+    <div class="stats">
+
+      <div class="stat-box">
+        <h2 id="currentLevel">A1</h2>
+        <p>Current Level</p>
+      </div>
+
+      <div class="stat-box">
+        <h2 id="xp">0</h2>
+        <p>XP</p>
+      </div>
+
+      <div class="stat-box">
+        <h2 id="userLevel">1</h2>
+        <p>User Level</p>
+      </div>
+
+      <div class="stat-box">
+        <h2 id="streak">0 🔥</h2>
+        <p>Daily Streak</p>
+      </div>
+
+      <div class="stat-box">
+        <h2 id="totalLevelWords">0</h2>
+        <p>Level Words</p>
+      </div>
+
+      <div class="stat-box">
+        <h2 id="masteredWords">0</h2>
+        <p>Mastered Words</p>
+      </div>
+
+      <div class="stat-box">
+        <h2 id="progressPercent">0%</h2>
+        <p>Progress</p>
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="card">
+
+    <h2>Level Progress 🔥</h2>
+
+    <p>
+      Complete words by answering each word correctly 3 times in a row.
+    </p>
+
+    <div style="
+      width:100%;
+      background:#e5e7eb;
+      border-radius:20px;
+      overflow:hidden;
+      margin:20px 0;
+      height:22px;
+    ">
+      <div id="progressBar" style="
+        width:0%;
+        height:100%;
+        background:#22c55e;
+        transition:.3s;
+      "></div>
+    </div>
+
+    <button
+      class="main-btn"
+      onclick="window.location.href='quiz.html'">
+      Start Learning
+    </button>
+
+  </div>
+
+  <div class="card">
+
+    <h2>Placement Test</h2>
+
+    <p>
+      Find your English level and start your journey.
+    </p>
+
+    <button
+      class="main-btn"
+      onclick="window.location.href='placement.html'">
+      Start Level Test
+    </button>
+
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+
+<script>
+
+const SUPABASE_URL =
+"https://jgxdrywmlcysjzwgjcyt.supabase.co";
+
+const SUPABASE_ANON_KEY =
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpneGRyeXdtbGN5c2p6d2dqY3l0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NzUyMjAsImV4cCI6MjA5NDI1MTIyMH0.fMK10LI525i07nbdNFD83Qc0ePCB4fczOM-NWdwzRRA";
+
+const supabaseClient =
+supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+async function checkUser(){
+
+  const { data } =
+  await supabaseClient.auth.getSession();
+
+  if(!data.session){
+
+    window.location.href =
+    "login.html";
+
+    return;
+  }
+
+  loadDashboard(
+    data.session.user.id
+  );
+}
+
+async function logout(){
+
+  await supabaseClient.auth.signOut();
+
+  window.location.href =
+  "login.html";
+}
+
+async function loadDashboard(userId){
+
+  const currentLevel = "A1";
+
+  document.getElementById("currentLevel").textContent =
+    currentLevel;
+
+  const { data: profile } =
+  await supabaseClient
+    .from("profiles")
+    .select("*")
+    .eq("id", userId)
+    .single();
+
+  if(profile){
+
+    document.getElementById("xp").textContent =
+      profile.xp || 0;
+
+    document.getElementById("userLevel").textContent =
+      profile.user_level || 1;
+
+    document.getElementById("streak").textContent =
+      (profile.streak || 0) + " 🔥";
+  }
+
+  const {
+    count: totalLevelWords,
+    error: levelWordsError
+  } = await supabaseClient
+    .from("level_words")
+    .select("*", {
+      count: "exact",
+      head: true
+    })
+    .eq("level_name", currentLevel);
+
+  if(levelWordsError){
+    alert(levelWordsError.message);
+    return;
+  }
+
+  const {
+    count: masteredCount,
+    error: masteredError
+  } = await supabaseClient
+    .from("user_word_progress")
+    .select("*", {
+      count: "exact",
+      head: true
+    })
+    .eq("user_id", userId)
+    .eq("level_name", currentLevel)
+    .eq("is_mastered", true);
+
+  if(masteredError){
+    alert(masteredError.message);
+    return;
+  }
+
+  const total =
+    totalLevelWords || 0;
+
+  const mastered =
+    masteredCount || 0;
+
+  let percent = 0;
+
+  if(total > 0){
+    percent =
+      Math.round((mastered / total) * 100);
+  }
+
+  document.getElementById("totalLevelWords").textContent =
+    total;
+
+  document.getElementById("masteredWords").textContent =
+    mastered;
+
+  document.getElementById("progressPercent").textContent =
+    percent + "%";
+
+  document.getElementById("progressBar").style.width =
+    percent + "%";
+}
+
+checkUser();
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,431 @@
+ <!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Placement Test | WordNest</title>
+
+  <style>
+
+    *{
+      margin:0;
+      padding:0;
+      box-sizing:border-box;
+      font-family:Arial;
+    }
+
+    body{
+      background:#0f172a;
+      color:white;
+      min-height:100vh;
+      padding:20px;
+    }
+
+    .container{
+      max-width:800px;
+      margin:auto;
+    }
+
+    .card{
+      background:#1e293b;
+      padding:25px;
+      border-radius:20px;
+      margin-bottom:20px;
+      box-shadow:0 0 20px rgba(0,0,0,.3);
+      text-align:center;
+    }
+
+    h1{
+      margin-bottom:10px;
+      color:#38bdf8;
+    }
+
+    h2{
+      margin-bottom:15px;
+    }
+
+    p{
+      color:#cbd5e1;
+      margin-bottom:20px;
+    }
+
+    button{
+      width:100%;
+      padding:15px;
+      border:none;
+      border-radius:12px;
+      background:#38bdf8;
+      color:white;
+      font-size:17px;
+      cursor:pointer;
+      margin-top:10px;
+      transition:.2s;
+    }
+
+    button:hover{
+      opacity:.9;
+    }
+
+    .back-btn{
+      background:#334155;
+    }
+
+    #testArea{
+      display:none;
+    }
+
+    #quizWord{
+      font-size:42px;
+      margin:25px 0;
+      color:#38bdf8;
+    }
+
+    .option-btn{
+      background:#334155;
+    }
+
+    .correct{
+      background:#22c55e !important;
+    }
+
+    .wrong{
+      background:#ef4444 !important;
+    }
+
+    #progressText{
+      color:#cbd5e1;
+      margin-top:15px;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <div class="container">
+
+    <div class="card">
+
+      <h1>WordNest Level Test 🔥</h1>
+
+      <p>
+        Choose your test section
+      </p>
+
+      <button onclick="startPlacementTest('A1','A2')">
+        A Test — A1 + A2
+      </button>
+
+      <button onclick="startPlacementTest('B1','B2')">
+        B Test — B1 + B2
+      </button>
+
+      <button onclick="startPlacementTest('C1','C2')">
+        C Test — C1 + C2
+      </button>
+
+      <button
+        class="back-btn"
+        onclick="window.location.href='home.html'">
+
+        Back Home
+
+      </button>
+
+    </div>
+
+    <div class="card" id="testArea">
+
+      <h2 id="testTitle"></h2>
+
+      <h1 id="quizWord">Loading...</h1>
+
+      <div id="optionsContainer"></div>
+
+      <p id="progressText"></p>
+
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+
+  <script>
+
+    const SUPABASE_URL =
+    "https://jgxdrywmlcysjzwgjcyt.supabase.co";
+
+    const SUPABASE_ANON_KEY =
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpneGRyeXdtbGN5c2p6d2dqY3l0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NzUyMjAsImV4cCI6MjA5NDI1MTIyMH0.fMK10LI525i07nbdNFD83Qc0ePCB4fczOM-NWdwzRRA";
+
+    const supabaseClient =
+    supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY
+    );
+
+    let testWords = [];
+    let currentIndex = 0;
+
+    let firstLevel = "";
+    let secondLevel = "";
+
+    let firstLevelScore = 0;
+    let secondLevelScore = 0;
+
+    async function checkUser(){
+
+      const { data } =
+      await supabaseClient.auth.getSession();
+
+      if(!data.session){
+        window.location.href = "login.html";
+      }
+
+    }
+
+    function shuffleArray(array){
+
+      for(let i = array.length - 1; i > 0; i--){
+
+        const j =
+          Math.floor(Math.random() * (i + 1));
+
+        [array[i], array[j]] =
+        [array[j], array[i]];
+
+      }
+
+      return array;
+    }
+
+    async function startPlacementTest(levelOne, levelTwo){
+
+      firstLevel = levelOne;
+      secondLevel = levelTwo;
+
+      firstLevelScore = 0;
+      secondLevelScore = 0;
+      currentIndex = 0;
+
+      document.getElementById("testArea").style.display =
+      "block";
+
+      document.getElementById("testTitle").textContent =
+      `${levelOne} + ${levelTwo} Test`;
+
+      const { data: firstWords } =
+      await supabaseClient
+      .from("level_words")
+      .select("*")
+      .eq("level_name", levelOne)
+      .limit(10);
+
+      const { data: secondWords } =
+      await supabaseClient
+      .from("level_words")
+      .select("*")
+      .eq("level_name", levelTwo)
+      .limit(10);
+
+      testWords = [
+
+        ...firstWords.map(word => ({
+          ...word,
+          test_level: levelOne
+        })),
+
+        ...secondWords.map(word => ({
+          ...word,
+          test_level: levelTwo
+        }))
+
+      ];
+
+      testWords =
+      shuffleArray(testWords);
+
+      showQuestion();
+
+    }
+
+    async function showQuestion(){
+
+      if(currentIndex >= testWords.length){
+
+        finishTest();
+
+        return;
+      }
+
+      const word =
+      testWords[currentIndex];
+
+      document.getElementById("quizWord").textContent =
+      word.english_word;
+
+      document.getElementById("progressText").textContent =
+      `${currentIndex + 1} / ${testWords.length}`;
+
+      // نجيب 3 خيارات غلط
+      const { data: wrongOptions } =
+      await supabaseClient
+      .from("level_words")
+      .select("arabic_meaning")
+      .neq("arabic_meaning", word.arabic_meaning)
+      .limit(30);
+
+      let randomWrong =
+      shuffleArray(wrongOptions)
+      .slice(0,3)
+      .map(item => item.arabic_meaning);
+
+      let allOptions = [
+        word.arabic_meaning,
+        ...randomWrong
+      ];
+
+      allOptions =
+      shuffleArray(allOptions);
+
+      const optionsContainer =
+      document.getElementById("optionsContainer");
+
+      optionsContainer.innerHTML = "";
+
+      allOptions.forEach(option => {
+
+        const button =
+        document.createElement("button");
+
+        button.classList.add("option-btn");
+
+        button.textContent =
+        option;
+
+        button.onclick = () =>
+        checkAnswer(option, word);
+
+        optionsContainer.appendChild(button);
+
+      });
+
+    }
+
+    async function checkAnswer(selectedAnswer, word){
+
+      const buttons =
+      document.querySelectorAll(".option-btn");
+
+      buttons.forEach(button => {
+
+        button.disabled = true;
+
+        if(button.textContent === word.arabic_meaning){
+
+          button.classList.add("correct");
+
+        }
+
+        if(
+          button.textContent === selectedAnswer &&
+          selectedAnswer !== word.arabic_meaning
+        ){
+
+          button.classList.add("wrong");
+
+        }
+
+      });
+
+      if(selectedAnswer === word.arabic_meaning){
+
+        if(word.test_level === firstLevel){
+          firstLevelScore++;
+        }
+
+        if(word.test_level === secondLevel){
+          secondLevelScore++;
+        }
+
+      }
+
+      currentIndex++;
+
+      setTimeout(() => {
+
+        showQuestion();
+
+      },1000);
+
+    }
+
+    async function finishTest(){
+
+      let finalLevel = "";
+
+      const firstPassed =
+      firstLevelScore >= 7;
+
+      const secondPassed =
+      secondLevelScore >= 7;
+
+      if(!firstPassed){
+
+        finalLevel =
+        firstLevel === "A1"
+        ? "Pre-A1"
+        : firstLevel;
+
+      }else if(firstPassed && !secondPassed){
+
+        finalLevel =
+        firstLevel;
+
+      }else{
+
+        finalLevel =
+        secondLevel;
+
+      }
+
+      const {
+        data: { user }
+      } =
+      await supabaseClient.auth.getUser();
+
+      if(user){
+
+        await supabaseClient
+        .from("profiles")
+        .update({
+          english_level: finalLevel
+        })
+        .eq("id", user.id);
+
+      }
+
+      document.getElementById("quizWord").textContent =
+      `Your Level: ${finalLevel} 🎉`;
+
+      document.getElementById("optionsContainer").innerHTML =
+      "";
+
+      document.getElementById("progressText").innerHTML =
+      `
+      ${firstLevel}: ${firstLevelScore}/10 <br>
+      ${secondLevel}: ${secondLevelScore}/10
+      `;
+
+    }
+
+    checkUser();
+
+  </script>
+
+</body>
+
+</html>

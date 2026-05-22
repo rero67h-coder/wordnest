@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+  content="width=device-width, initial-scale=1.0">
+
+  <title>WordNest Login</title>
+
+<link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="card">
+
+    <h1>WordNest 🔥</h1>
+
+    <p>
+      Login with Google
+    </p>
+
+    <button
+      class="main-btn"
+      onclick="loginWithGoogle()">
+
+      Continue with Google
+
+    </button>
+
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+
+<script>
+
+const SUPABASE_URL =
+"https://jgxdrywmlcysjzwgjcyt.supabase.co";
+
+const SUPABASE_ANON_KEY =
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpneGRyeXdtbGN5c2p6d2dqY3l0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NzUyMjAsImV4cCI6MjA5NDI1MTIyMH0.fMK10LI525i07nbdNFD83Qc0ePCB4fczOM-NWdwzRRA";
+
+const supabaseClient =
+supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+async function loginWithGoogle() {
+
+  const { error } =
+    await supabaseClient.auth.signInWithOAuth({
+
+      provider: "google",
+
+      options: {
+
+        redirectTo:
+        "https://wordrest.netlify.app/home.html"
+
+      }
+
+    });
+
+  if(error){
+
+    alert(error.message);
+  }
+}
+
+</script>
+
+</body>
+</html>

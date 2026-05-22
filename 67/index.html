@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WordNest</title>
+
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<header>
+  <h1>WordNest</h1>
+  <p>Grow Your Vocabulary Every Day 🔥</p>
+</header>
+
+<nav>
+
+  <button onclick="showSection('home')">
+    Home
+  </button>
+
+  <button onclick="showSection('add')">
+    Add Word
+  </button>
+
+  <button onclick="showSection('words')">
+    My Words
+  </button>
+
+  <button onclick="showSection('quiz')">
+    Quiz
+  </button>
+
+  <button onclick="logout()">
+    Logout
+  </button>
+
+</nav>
+
+<div class="container">
+
+  <!-- HOME -->
+
+  <section id="home" class="section active">
+
+    <div class="card">
+
+      <h2>Dashboard</h2>
+
+      <div class="stats">
+
+        <div class="stat-box">
+          <h2 id="homeTotalWords">0</h2>
+          <p>Total Words</p>
+        </div>
+
+        <div class="stat-box">
+          <h2 id="homeTotalCategories">0</h2>
+          <p>Total Categories</p>
+        </div>
+
+        <div class="stat-box">
+          <h2 id="homeLastScore">0 / 0</h2>
+          <p>Last Quiz</p>
+        </div>
+
+        <div class="stat-box">
+          <h2 id="homeStreak">0 🔥</h2>
+          <p>Daily Streak</p>
+        </div>
+
+      </div>
+
+    </div>
+
+  </section>
+
+  <!-- ADD WORD -->
+
+  <section id="add" class="section">
+
+    <div class="card">
+
+      <h2>Add New Word</h2>
+
+      <label>English Word</label>
+
+      <input
+        type="text"
+        id="englishWord"
+        placeholder="Example: book"
+      >
+
+      <label>Arabic Meaning</label>
+
+      <input
+        type="text"
+        id="arabicMeaning"
+        placeholder="Auto translation..."
+        readonly
+      >
+
+      <label>Choose Category</label>
+
+      <select id="category"></select>
+
+      <label>Or Add New Category</label>
+
+      <input
+        type="text"
+        id="newCategory"
+        placeholder="Example: Travel"
+      >
+
+      <button
+        class="main-btn"
+        onclick="addWord()">
+
+        Save Word
+
+      </button>
+
+    </div>
+
+  </section>
+
+  <!-- WORDS -->
+
+  <section id="words" class="section">
+
+    <div class="card">
+
+      <h2>My Words</h2>
+
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Search..."
+        oninput="displayWords()"
+      >
+
+      <div id="wordsList"></div>
+
+    </div>
+
+  </section>
+
+  <!-- QUIZ -->
+
+  <section id="quiz" class="section">
+
+    <div class="card">
+
+      <h2>Quiz Settings</h2>
+
+      <label>Choose Category</label>
+
+      <select id="quizCategory"></select>
+
+      <label>Quiz Type</label>
+
+      <select id="quizType">
+
+        <option value="en-ar">
+          English → Arabic
+        </option>
+
+        <option value="ar-en">
+          Arabic → English
+        </option>
+
+        <option value="typing">
+          Arabic → English Typing
+        </option>
+
+      </select>
+
+      <button
+        class="main-btn"
+        onclick="startQuiz()">
+
+        Start Quiz
+
+      </button>
+
+      <div id="quizBox"></div>
+
+    </div>
+
+  </section>
+
+</div>
+
+<footer>
+  Made By Rayan
+</footer>
+
+<!-- SUPABASE -->
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+
+<script>
+
+const SUPABASE_URL =
+"https://jgxdrywmlcysjzwgjcyt.supabase.co";
+
+const SUPABASE_ANON_KEY =
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpneGRyeXdtbGN5c2p6d2dqY3l0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NzUyMjAsImV4cCI6MjA5NDI1MTIyMH0.fMK10LI525i07nbdNFD83Qc0ePCB4fczOM-NWdwzRRA";
+
+const supabaseClient =
+supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+</script>
+
+
+<script src="script.js"></script>
+
+</body>
+</html>

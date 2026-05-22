@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quiz</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<header>
+  <h1>WordNest 🔥</h1>
+</header>
+
+<nav>
+  <a href="home.html">Home</a>
+  <a href="add-word.html">Add Word</a>
+  <a href="words.html">My Words</a>
+  <a href="placement.html">Level Test</a>
+  <a href="quiz.html">Quiz</a>
+  <button onclick="logout()">Logout</button>
+</nav>
+
+<div class="container">
+  <div class="card">
+
+    <h2>Level Training Quiz</h2>
+
+    <p>
+      Current Level:
+      <strong id="currentLevelText">Loading...</strong>
+    </p>
+
+    <label>Number of Questions</label>
+    <select id="questionCount">
+      <option value="10" selected>10 Questions</option>
+      <option value="15">15 Questions</option>
+      <option value="20">20 Questions</option>
+    </select>
+
+    <label>Quiz Type</label>
+    <select id="quizType">
+      <option value="en-ar" selected>English → Arabic Choices</option>
+      <option value="ar-en">Arabic → English Choices</option>
+      <option value="typing">Arabic → English Typing</option>
+    </select>
+
+    <button class="main-btn" onclick="startQuiz()">
+      Start Quiz
+    </button>
+
+    <div id="quizBox"></div>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+
+<script>
+const SUPABASE_URL =
+"https://jgxdrywmlcysjzwgjcyt.supabase.co";
+
+const SUPABASE_ANON_KEY =
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpneGRyeXdtbGN5c2p6d2dqY3l0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NzUyMjAsImV4cCI6MjA5NDI1MTIyMH0.fMK10LI525i07nbdNFD83Qc0ePCB4fczOM-NWdwzRRA";
+
+const supabaseClient =
+supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+let currentUser = null;
+let currentLevel = "A1";
+
+let words = [];
+let currentQuizWords = [];
+let currentQuestion = 0;
+let quizScore = 0;
+let selectedQuizType = "en-ar";
+
+async function checkUser() {
+
+  const { data } =
+  await supabaseClient.auth.getSession();
+
+  if (!data.session) {
+    window.location.href = "login.html";
+    return;
+  }
+
+  currentUser = data.session.user;
+}
+
+async function logout() {
+  await supabaseClient.auth.signOut();
+  window.location.href = "login.html";
+}
+
+async function loadUserLevel() {
+
+  const { data: profile, error } =
+  await supabaseClient
+    .from("profiles")
+    .select("english_level")
+    .eq("id", currentUser.id)
+    .single();
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  currentLevel =
+  profile.english_level || "A1";
+
+  if (currentLevel === "Pre-A1") {
+    currentLevel = "A1";
+  }
+
+  document.getElementById("currentLevelText").textContent =
+  currentLevel;
+}
+
+async function loadWords() {
+
+  const { data: levelWords, error: levelError } =
+  await supabaseClient
+    .from("level_words")
+    .select("*")
+    .eq("level_name", currentLevel);
+
+  if (levelError) {
+    alert(levelError.message);
+    return;
+  }
+
+  const { data: progressData, error: progressError } =
+  await supabaseClient
+    .from("user_word_progress")
+    .select("*")
+    .eq("user_id", currentUser.id)
+    .eq("level_name", currentLevel);
+
+  if (progressError) {
+    alert(progressError.message);
+    return;
+  }
+
+  const smartWords =
+  levelWords
+    .map(word => {
+
+      const progress =
+      progressData.find(
+        item => item.word_id === word.id
+      );
+
+      let priority = 5;
+
+      if (progress) {
+
+        if (progress.is_mastered) {
+          priority = 0;
+        } else {
+          priority =
+          10 +
+          (progress.wrong_count || 0) * 3 -
+          (progress.correct_streak || 0);
+        }
+      }
+
+      return {
+        ...word,
+        type: "level",
+        priority: priority
+      };
+
+    })
+    .filter(word => word.priority > 0)
+    .sort((a, b) => b.priority - a.priority);
+
+  words = smartWords;
+}
+
+function startQuiz() {
+
+  let count =
+  Number(document.getElementById("questionCount").value);
+
+  selectedQuizType =
+  document.getElementById("quizType").value;
+
+  if (words.length < 1) {
+    alert("No words found for your level.");
+    return;
+  }
+
+  if (words.length < 4 && selectedQuizType !== "typing") {
+    alert("You need at least 4 words for choices quiz.");
+    return;
+  }
+
+  currentQuestion = 0;
+  quizScore = 0;
+
+  currentQuizWords =
+  shuffle([...words]).slice(0, count);
+
+  showQuestion();
+}
+
+function showQuestion() {
+
+  let quizBox =
+  document.getElementById("quizBox");
+
+  if (currentQuestion >= currentQuizWords.length) {
+
+    quizBox.innerHTML = `
+      <h2>Quiz Finished 🎉</h2>
+
+      <p class="quiz-question">
+        Your Score: ${quizScore} / ${currentQuizWords.length}
+      </p>
+
+      <button
+        class="main-btn"
+        onclick="startQuiz()">
+        Try Again
+      </button>
+    `;
+
+    return;
+  }
+
+  let question =
+  currentQuizWords[currentQuestion];
+
+  if (selectedQuizType === "typing") {
+
+    showTypingQuestion(question);
+
+  } else if (selectedQuizType === "ar-en") {
+
+    showChoicesQuestion(
+      `What is the English word for "${question.arabic_meaning}"?`,
+      question.english_word,
+      "english",
+      question
+    );
+
+  } else {
+
+    showChoicesQuestion(
+      `What does "${question.english_word}" mean?`,
+      question.arabic_meaning,
+      "arabic",
+      question
+    );
+  }
+}
+
+function showChoicesQuestion(title, correctAnswer, type, question) {
+
+  let quizBox =
+  document.getElementById("quizBox");
+
+  let wrongOptions =
+  words
+    .filter(word => {
+      if (type === "english") {
+        return word.english_word !== correctAnswer;
+      } else {
+        return word.arabic_meaning !== correctAnswer;
+      }
+    })
+    .map(word =>
+      type === "english"
+      ? word.english_word
+      : word.arabic_meaning
+    );
+
+  wrongOptions =
+  [...new Set(wrongOptions)];
+
+  let options =
+  [correctAnswer];
+
+  while (options.length < 4 && wrongOptions.length > 0) {
+
+    let randomIndex =
+    Math.floor(Math.random() * wrongOptions.length);
+
+    options.push(wrongOptions[randomIndex]);
+
+    wrongOptions.splice(randomIndex, 1);
+  }
+
+  options =
+  shuffle(options);
+
+  quizBox.innerHTML = `
+    <p>
+      Question ${currentQuestion + 1}
+      of ${currentQuizWords.length}
+    </p>
+
+    <div class="quiz-question">
+      ${title}
+    </div>
+  `;
+
+  options.forEach(option => {
+
+    let btn =
+    document.createElement("button");
+
+    btn.className =
+    "option";
+
+    btn.textContent =
+    option;
+
+    btn.onclick =
+    function () {
+      checkChoiceAnswer(
+        btn,
+        option,
+        correctAnswer,
+        question
+      );
+    };
+
+    quizBox.appendChild(btn);
+  });
+}
+
+async function checkChoiceAnswer(button, selected, correct, question) {
+
+  let buttons =
+  document.querySelectorAll(".option");
+
+  buttons.forEach(btn => {
+
+    btn.disabled = true;
+
+    if (btn.textContent === correct) {
+      btn.classList.add("correct");
+    }
+  });
+
+  if (selected === correct) {
+
+    button.classList.add("correct");
+    quizScore++;
+
+    await updateWordProgress(
+      question.id,
+      question.level_name,
+      true
+    );
+
+    await addXP(10);
+
+  } else {
+
+    button.classList.add("wrong");
+
+    await updateWordProgress(
+      question.id,
+      question.level_name,
+      false
+    );
+  }
+
+  currentQuestion++;
+
+  setTimeout(() => {
+    showQuestion();
+  }, 1000);
+}
+
+function showTypingQuestion(question) {
+
+  let quizBox =
+  document.getElementById("quizBox");
+
+  quizBox.innerHTML = `
+    <p>
+      Question ${currentQuestion + 1}
+      of ${currentQuizWords.length}
+    </p>
+
+    <div class="quiz-question">
+      Write the English word for:
+      <br><br>
+      "${question.arabic_meaning}"
+    </div>
+
+    <input
+      type="text"
+      id="typingAnswer"
+      placeholder="Type the English word"
+    >
+
+    <button
+      class="main-btn"
+      onclick="checkTypingAnswer()">
+      Submit
+    </button>
+  `;
+}
+
+async function checkTypingAnswer() {
+
+  let input =
+  document
+    .getElementById("typingAnswer")
+    .value
+    .trim()
+    .toLowerCase();
+
+  let question =
+  currentQuizWords[currentQuestion];
+
+  let correct =
+  question.english_word
+  .trim()
+  .toLowerCase();
+
+  if (input === correct) {
+
+    quizScore++;
+
+    await updateWordProgress(
+      question.id,
+      question.level_name,
+      true
+    );
+
+    await addXP(10);
+
+  } else {
+
+    alert(
+      "Wrong! Correct answer: " +
+      question.english_word
+    );
+
+    await updateWordProgress(
+      question.id,
+      question.level_name,
+      false
+    );
+  }
+
+  currentQuestion++;
+
+  setTimeout(() => {
+    showQuestion();
+  }, 600);
+}
+
+async function updateWordProgress(wordId, levelName, isCorrect) {
+
+  const { data: existing } =
+  await supabaseClient
+    .from("user_word_progress")
+    .select("*")
+    .eq("user_id", currentUser.id)
+    .eq("word_id", wordId)
+    .maybeSingle();
+
+  if (!existing) {
+
+    let nextReviewDate =
+    new Date();
+
+    nextReviewDate.setHours(
+      nextReviewDate.getHours() + 1
+    );
+
+    await supabaseClient
+      .from("user_word_progress")
+      .insert([{
+        user_id: currentUser.id,
+        word_id: wordId,
+        level_name: levelName,
+        correct_count: isCorrect ? 1 : 0,
+        wrong_count: isCorrect ? 0 : 1,
+        correct_streak: isCorrect ? 1 : 0,
+        is_mastered: false,
+        priority: isCorrect ? 4 : 13,
+        review_interval: 1,
+        next_review: nextReviewDate,
+        last_reviewed: new Date(),
+        updated_at: new Date()
+      }]);
+
+    return;
+  }
+
+  let correctCount =
+  existing.correct_count || 0;
+
+  let wrongCount =
+  existing.wrong_count || 0;
+
+  let streak =
+  existing.correct_streak || 0;
+
+  let mastered =
+  existing.is_mastered || false;
+
+  let priority =
+  existing.priority || 1;
+
+  let interval =
+  existing.review_interval || 1;
+
+  if (isCorrect) {
+
+    correctCount++;
+    streak++;
+    priority = Math.max(1, priority - 1);
+    interval = interval * 2;
+
+    if (streak >= 3) {
+      mastered = true;
+      priority = 0;
+    }
+
+  } else {
+
+    wrongCount++;
+    streak = 0;
+    mastered = false;
+    priority = priority + 3;
+    interval = 1;
+  }
+
+  let nextReviewDate =
+  new Date();
+
+  nextReviewDate.setHours(
+    nextReviewDate.getHours() + interval
+  );
+
+  await supabaseClient
+    .from("user_word_progress")
+    .update({
+      correct_count: correctCount,
+      wrong_count: wrongCount,
+      correct_streak: streak,
+      is_mastered: mastered,
+      priority: priority,
+      review_interval: interval,
+      next_review: nextReviewDate,
+      last_reviewed: new Date(),
+      updated_at: new Date()
+    })
+    .eq("id", existing.id);
+}
+
+async function addXP(amount) {
+
+  const { data: profile } =
+  await supabaseClient
+    .from("profiles")
+    .select("*")
+    .eq("id", currentUser.id)
+    .single();
+
+  if (!profile) return;
+
+  let newXP =
+  (profile.xp || 0) + amount;
+
+  let newLevel =
+  Math.floor(newXP / 100) + 1;
+
+  await supabaseClient
+    .from("profiles")
+    .update({
+      xp: newXP,
+      user_level: newLevel
+    })
+    .eq("id", currentUser.id);
+}
+
+function shuffle(array) {
+  return array.sort(() => Math.random() - 0.5);
+}
+
+async function startPage() {
+  await checkUser();
+  await loadUserLevel();
+  await loadWords();
+}
+
+startPage();
+</script>
+
+</body>
+</html>

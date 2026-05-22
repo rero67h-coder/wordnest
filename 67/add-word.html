@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add Word</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<header>
+  <h1>WordNest 🔥</h1>
+</header>
+
+<nav>
+  <a href="home.html">Home</a>
+  <a href="add-word.html">Add Word</a>
+  <a href="words.html">My Words</a>
+  <a href="quiz.html">Quiz</a>
+  <button onclick="logout()">Logout</button>
+</nav>
+
+<div class="container">
+
+  <div class="card">
+    <h2>Add New Word</h2>
+
+    <label>English Word</label>
+    <input type="text" id="englishWord" placeholder="Example: book">
+
+    <label>Arabic Meaning</label>
+    <input type="text" id="arabicMeaning" placeholder="Auto translation..." readonly>
+
+    <label>Choose Category</label>
+    <select id="categorySelect"></select>
+
+    <button class="main-btn" onclick="addWord()">Save Word</button>
+  </div>
+
+  <div class="card">
+    <h2>Manage Categories</h2>
+
+    <input type="text" id="newCategory" placeholder="New category name">
+
+    <button class="main-btn" onclick="addCategory()">Add Category</button>
+
+    <div id="categoriesList"></div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+
+<script>
+const SUPABASE_URL =
+"https://jgxdrywmlcysjzwgjcyt.supabase.co";
+
+const SUPABASE_ANON_KEY =
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpneGRyeXdtbGN5c2p6d2dqY3l0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NzUyMjAsImV4cCI6MjA5NDI1MTIyMH0.fMK10LI525i07nbdNFD83Qc0ePCB4fczOM-NWdwzRRA";
+
+const supabaseClient =
+supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+let currentUser = null;
+let categories = [];
+
+const starterWords = [
+  { english_word: "water", arabic_meaning: "ماء" },
+  { english_word: "food", arabic_meaning: "طعام" },
+  { english_word: "home", arabic_meaning: "منزل" },
+  { english_word: "car", arabic_meaning: "سيارة" },
+  { english_word: "phone", arabic_meaning: "هاتف" },
+  { english_word: "school", arabic_meaning: "مدرسة" },
+  { english_word: "friend", arabic_meaning: "صديق" },
+  { english_word: "work", arabic_meaning: "عمل" },
+  { english_word: "time", arabic_meaning: "وقت" },
+  { english_word: "money", arabic_meaning: "مال" }
+];
+
+async function checkUser() {
+  const { data } = await supabaseClient.auth.getSession();
+
+  if (!data.session) {
+    window.location.href = "login.html";
+    return;
+  }
+
+  currentUser = data.session.user;
+}
+
+async function logout() {
+  await supabaseClient.auth.signOut();
+  window.location.href = "login.html";
+}
+
+document
+  .getElementById("englishWord")
+  .addEventListener("blur", translateWord);
+
+async function translateWord() {
+  let english = document
+    .getElementById("englishWord")
+    .value
+    .trim()
+    .toLowerCase();
+
+  let arabicInput = document.getElementById("arabicMeaning");
+
+  if (english === "") return;
+
+  arabicInput.value = "Translating...";
+
+  try {
+    let response = await fetch(
+      `https://api.mymemory.translated.net/get?q=${english}&langpair=en|ar`
+    );
+
+    let data = await response.json();
+
+    let translated = data.responseData.translatedText;
+
+    translated = translated.replace(/[A-Za-z]/g, "");
+    translated = translated.replace(/[^\u0600-\u06FF\s]/g, "");
+
+    arabicInput.value = translated.trim();
+  } catch (error) {
+    arabicInput.value = "";
+    alert("Translation failed");
+  }
+}
+
+async function setupDefaultData() {
+  const { data: existingCategories } = await supabaseClient
+    .from("categories")
+    .select("*")
+    .eq("user_id", currentUser.id);
+
+  if (existingCategories.length === 0) {
+    const { data: generalCategory, error: categoryError } = await supabaseClient
+      .from("categories")
+      .insert([
+        {
+          user_id: currentUser.id,
+          name: "General Life"
+        }
+      ])
+      .select()
+      .single();
+
+    if (categoryError) {
+      alert(categoryError.message);
+      return;
+    }
+
+    let readyWords = starterWords.map(word => {
+      return {
+        user_id: currentUser.id,
+        english_word: word.english_word,
+        arabic_meaning: word.arabic_meaning,
+        category: generalCategory.name
+      };
+    });
+
+    const { error: wordsError } = await supabaseClient
+      .from("words")
+      .insert(readyWords);
+
+    if (wordsError) {
+      alert(wordsError.message);
+    }
+  }
+}
+
+async function loadCategories() {
+  const { data, error } = await supabaseClient
+    .from("categories")
+    .select("*")
+    .eq("user_id", currentUser.id)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  categories = data;
+  displayCategories();
+  fillCategorySelect();
+}
+
+function fillCategorySelect() {
+  let select = document.getElementById("categorySelect");
+
+  select.innerHTML = "";
+
+  categories.forEach(category => {
+    select.innerHTML += `
+      <option value="${category.name}">
+        ${category.name}
+      </option>
+    `;
+  });
+}
+
+function displayCategories() {
+  let list = document.getElementById("categoriesList");
+
+  list.innerHTML = "";
+
+  categories.forEach(category => {
+    let box = document.createElement("div");
+    box.className = "word-box";
+
+    let deleteButton = "";
+
+    if (category.name !== "General Life") {
+      deleteButton = `
+        <button class="danger-btn" onclick="deleteCategory(${category.id}, '${category.name}')">
+          Delete
+        </button>
+      `;
+    }
+
+    box.innerHTML = `
+      <div>
+        <strong>${category.name}</strong>
+      </div>
+      ${deleteButton}
+    `;
+
+    list.appendChild(box);
+  });
+}
+
+async function addCategory() {
+  let name = document.getElementById("newCategory").value.trim();
+
+  if (name === "") {
+    alert("Enter category name");
+    return;
+  }
+
+  const { error } = await supabaseClient
+    .from("categories")
+    .insert([
+      {
+        user_id: currentUser.id,
+        name: name
+      }
+    ]);
+
+  if (error) {
+    alert("Category already exists or invalid name");
+    return;
+  }
+
+  document.getElementById("newCategory").value = "";
+
+  await loadCategories();
+}
+
+async function deleteCategory(id, name) {
+  if (!confirm("Delete this category? Words inside it will move to General Life.")) {
+    return;
+  }
+
+  await supabaseClient
+    .from("words")
+    .update({ category: "General Life" })
+    .eq("user_id", currentUser.id)
+    .eq("category", name);
+
+  const { error } = await supabaseClient
+    .from("categories")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", currentUser.id);
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  await loadCategories();
+}
+
+async function addWord() {
+  let english = document.getElementById("englishWord").value.trim();
+  let arabic = document.getElementById("arabicMeaning").value.trim();
+  let category = document.getElementById("categorySelect").value;
+
+  if (english === "" || arabic === "" || category === "") {
+    alert("Please fill all fields");
+    return;
+  }
+
+  const { error } = await supabaseClient
+    .from("words")
+    .insert([
+      {
+        user_id: currentUser.id,
+        english_word: english,
+        arabic_meaning: arabic,
+        category: category
+      }
+    ]);
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  alert("Word Added 🔥");
+
+  document.getElementById("englishWord").value = "";
+  document.getElementById("arabicMeaning").value = "";
+}
+
+async function startPage() {
+  await checkUser();
+  await setupDefaultData();
+  await loadCategories();
+}
+
+startPage();
+</script>
+
+</body>
+</html>

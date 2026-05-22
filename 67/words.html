@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Words</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<header>
+  <h1>WordNest 🔥</h1>
+</header>
+
+<nav>
+  <a href="home.html">Home</a>
+  <a href="add-word.html">Add Word</a>
+  <a href="words.html">My Words</a>
+  <a href="quiz.html">Quiz</a>
+  <button onclick="logout()">Logout</button>
+</nav>
+
+<div class="container">
+
+  <div class="card">
+
+    <h2>My Words</h2>
+
+    <input
+      type="text"
+      id="searchInput"
+      placeholder="Search..."
+      oninput="displayWords()"
+    >
+
+    <div id="wordsList"></div>
+
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+
+<script>
+const SUPABASE_URL =
+"https://jgxdrywmlcysjzwgjcyt.supabase.co";
+
+const SUPABASE_ANON_KEY =
+"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpneGRyeXdtbGN5c2p6d2dqY3l0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2NzUyMjAsImV4cCI6MjA5NDI1MTIyMH0.fMK10LI525i07nbdNFD83Qc0ePCB4fczOM-NWdwzRRA";
+
+const supabaseClient =
+supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+let currentUser = null;
+let allWords = [];
+
+async function checkUser() {
+  const { data } =
+  await supabaseClient.auth.getSession();
+
+  if (!data.session) {
+    window.location.href = "login.html";
+    return;
+  }
+
+  currentUser = data.session.user;
+}
+
+async function logout() {
+  await supabaseClient.auth.signOut();
+  window.location.href = "login.html";
+}
+
+async function loadWords() {
+  const { data: userWords, error: userError } =
+  await supabaseClient
+    .from("words")
+    .select("*")
+    .eq("user_id", currentUser.id)
+    .order("created_at", { ascending: false });
+
+  if (userError) {
+    alert(userError.message);
+    return;
+  }
+
+  const { data: globalWords, error: globalError } =
+  await supabaseClient
+    .from("global_words")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (globalError) {
+    alert(globalError.message);
+    return;
+  }
+
+  const { data: hiddenWords, error: hiddenError } =
+  await supabaseClient
+    .from("hidden_global_words")
+    .select("global_word_id")
+    .eq("user_id", currentUser.id);
+
+  if (hiddenError) {
+    alert(hiddenError.message);
+    return;
+  }
+
+  let hiddenIds =
+  hiddenWords.map(item => item.global_word_id);
+
+  let visibleGlobalWords =
+  globalWords
+    .filter(word => !hiddenIds.includes(word.id))
+    .map(word => {
+      return {
+        id: word.id,
+        english_word: word.english_word,
+        arabic_meaning: word.arabic_meaning,
+        category: word.category,
+        created_at: word.created_at,
+        type: "global"
+      };
+    });
+
+  let privateWords =
+  userWords.map(word => {
+    return {
+      id: word.id,
+      english_word: word.english_word,
+      arabic_meaning: word.arabic_meaning,
+      category: word.category,
+      created_at: word.created_at,
+      type: "private"
+    };
+  });
+
+  allWords = [
+    ...visibleGlobalWords,
+    ...privateWords
+  ];
+
+  displayWords();
+}
+
+function displayWords() {
+  let list =
+  document.getElementById("wordsList");
+
+  let search =
+  document.getElementById("searchInput")
+  .value
+  .toLowerCase();
+
+  list.innerHTML = "";
+
+  let filteredWords =
+  allWords.filter(word =>
+    word.english_word.toLowerCase().includes(search) ||
+    word.arabic_meaning.includes(search) ||
+    word.category.toLowerCase().includes(search)
+  );
+
+  if (filteredWords.length === 0) {
+    list.innerHTML =
+    "<p class='empty'>No words found</p>";
+    return;
+  }
+
+  filteredWords.forEach(word => {
+    let box =
+    document.createElement("div");
+
+    box.className =
+    "word-box";
+
+    let badge =
+    word.type === "global"
+    ? "Global"
+    : "My Word";
+
+    box.innerHTML = `
+      <div>
+        <strong>${word.english_word}</strong>
+        <br>
+        <span>${word.arabic_meaning}</span>
+        <br>
+        <small>${word.category} • ${badge}</small>
+      </div>
+
+      <button
+        class="danger-btn"
+        onclick="deleteWord(${word.id}, '${word.type}')">
+        Delete
+      </button>
+    `;
+
+    list.appendChild(box);
+  });
+}
+
+async function deleteWord(id, type) {
+  if (!confirm("Delete this word?")) {
+    return;
+  }
+
+  if (type === "private") {
+    const { error } =
+    await supabaseClient
+      .from("words")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", currentUser.id);
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+  }
+
+  if (type === "global") {
+    const { error } =
+    await supabaseClient
+      .from("hidden_global_words")
+      .insert([
+        {
+          user_id: currentUser.id,
+          global_word_id: id
+        }
+      ]);
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+  }
+
+  allWords =
+  allWords.filter(word =>
+    !(word.id === id && word.type === type)
+  );
+
+  displayWords();
+}
+
+async function startPage() {
+  await checkUser();
+  await loadWords();
+}
+
+startPage();
+</script>
+
+</body>
+</html>
